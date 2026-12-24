@@ -1,0 +1,45 @@
+name: ResAi 2.0 CI
+
+on:
+  push:
+    branches: [main, resai-v2]
+  pull_request:
+    branches: [main, resai-v2]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend test dependencies
+        run: |
+          pip install --upgrade pip
+          pip install fastapi uvicorn python-multipart pydantic-settings sqlalchemy alembic \
+            psycopg2-binary PyJWT bcrypt httpx pdfplumber python-docx pypdfium2 pillow \
+            reportlab scikit-learn numpy scipy spacy pytest pytest-asyncio
+      - name: Run pytest suite
+        env:
+          ENVIRONMENT: test
+          ENABLE_SENTENCE_TRANSFORMERS: "false"
+        run: pytest -v
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
