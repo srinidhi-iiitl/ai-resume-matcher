@@ -32,7 +32,11 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     ai_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    onboarding_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    onboarding_skipped: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    career_preferences: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     preferred_weights: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     resumes: Mapped[list["ResumeRecord"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -125,3 +129,13 @@ class CoverLetterRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     user: Mapped[User | None] = relationship(back_populates="cover_letters")
+
+
+class RevokedToken(Base):
+    """Server-side JTI revocation list for logged-out JWTs."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

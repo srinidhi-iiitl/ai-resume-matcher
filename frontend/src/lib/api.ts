@@ -1,3 +1,5 @@
+import type { CareerPreferences } from './types'
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'
 
 export const TOKEN_KEY = 'resai_token'
@@ -60,12 +62,57 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   me: () => request<{ user: any }>('/auth/me'),
+  completeOnboarding: (payload: {
+    completed?: boolean
+    skipped?: boolean
+    career_preferences?: CareerPreferences
+    ai_consent?: boolean
+  }) =>
+    request<{ user: any }>('/auth/onboarding', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   updateSettings: (payload: Record<string, any>) =>
     request<{ user: any }>('/auth/settings', {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
-  deleteAllData: () => request<{ deleted: boolean; message: string }>('/auth/data', { method: 'DELETE' }),
+  logout: () => request<{ logged_out: boolean }>('/auth/logout', { method: 'POST' }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<{ updated: boolean; access_token: string; message: string }>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password, new_password }),
+    }),
+  exportPersonalData: async () => {
+    const token = getToken()
+    const headers: Record<string, string> = {}
+    if (token) headers['Authorization'] = `Bearer ${token}`
+    const res = await fetch(`${API_BASE}/auth/export`, { headers })
+    if (!res.ok) {
+      let msg = 'Could not export personal data.'
+      try {
+        const d = await res.json()
+        msg = d?.error?.message || d?.detail || msg
+      } catch {
+        // ignore
+      }
+      throw new ApiError(msg, res.status)
+    }
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'resai_personal_data.json'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  },
+  deleteAllData: (password: string) =>
+    request<{ deleted: boolean; message: string }>('/auth/data', {
+      method: 'DELETE',
+      body: JSON.stringify({ password }),
+    }),
 
   analyzeFile: (formData: FormData) =>
     request<any>('/analyze', { method: 'POST', body: formData }),

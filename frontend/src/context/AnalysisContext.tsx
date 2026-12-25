@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { AnalysisResponse, OptimizerSuggestion } from '../lib/types'
+import { AUTH_RESET_EVENT, useAuth } from './AuthContext'
 
 interface AnalysisCtx {
   currentAnalysis: AnalysisResponse | null
@@ -11,6 +12,7 @@ interface AnalysisCtx {
   acceptedSuggestions: OptimizerSuggestion[]
   addAcceptedSuggestion: (s: OptimizerSuggestion) => void
   clearAcceptedSuggestions: () => void
+  resetWorkspace: () => void
 }
 
 const DEFAULT_WEIGHTS: Record<string, number> = {
@@ -25,6 +27,7 @@ const DEFAULT_WEIGHTS: Record<string, number> = {
 const AnalysisContext = createContext<AnalysisCtx | null>(null)
 
 export function AnalysisProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth()
   const [currentAnalysis, setCurrentAnalysis] = useState<AnalysisResponse | null>(null)
   const [lastJdText, setLastJdText] = useState<string>('')
   const [acceptedSuggestions, setAcceptedSuggestions] = useState<OptimizerSuggestion[]>([])
@@ -36,6 +39,26 @@ export function AnalysisProvider({ children }: { children: React.ReactNode }) {
       return DEFAULT_WEIGHTS
     }
   })
+
+  const resetWorkspace = useCallback(() => {
+    setCurrentAnalysis(null)
+    setLastJdText('')
+    setAcceptedSuggestions([])
+  }, [])
+
+  // Clear stale user-specific state whenever auth identity changes (logout / login / register)
+  useEffect(() => {
+    const handler = () => resetWorkspace()
+    window.addEventListener(AUTH_RESET_EVENT, handler)
+    return () => window.removeEventListener(AUTH_RESET_EVENT, handler)
+  }, [resetWorkspace])
+
+  // Sync preferred weights from authenticated user profile when available
+  useEffect(() => {
+    if (user?.preferred_weights && Object.keys(user.preferred_weights).length > 0) {
+      setCustomWeights({ ...DEFAULT_WEIGHTS, ...user.preferred_weights })
+    }
+  }, [user?.id])
 
   const updateWeights = (w: Record<string, number>) => {
     setCustomWeights(w)
@@ -61,6 +84,7 @@ export function AnalysisProvider({ children }: { children: React.ReactNode }) {
         acceptedSuggestions,
         addAcceptedSuggestion,
         clearAcceptedSuggestions: () => setAcceptedSuggestions([]),
+        resetWorkspace,
       }}
     >
       {children}

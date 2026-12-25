@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Bookmark,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAnalysis } from '../context/AnalysisContext'
+import { useAuth } from '../context/AuthContext'
 import { SkillBadge } from '../components/SkillBadge'
 
 const PRESET_QUERIES = [
@@ -28,15 +29,26 @@ const PRESET_QUERIES = [
 
 export function JobsPage() {
   const { currentAnalysis, setLastJdText } = useAnalysis()
+  const { user } = useAuth()
   const navigate = useNavigate()
 
-  const [query, setQuery] = useState('Software Engineer Intern')
-  const [location, setLocation] = useState('India')
+  const prefs = user?.career_preferences
+  const [query, setQuery] = useState(prefs?.target_role || 'Software Engineer Intern')
+  const [location, setLocation] = useState(prefs?.preferred_location || 'India')
   const [country, setCountry] = useState('in')
   const [workMode, setWorkMode] = useState<'all' | 'remote' | 'hybrid' | 'on-site'>('all')
-  const [employmentType, setEmploymentType] = useState('all')
+  const [employmentType, setEmploymentType] = useState(prefs?.job_type || 'all')
   const [datePosted, setDatePosted] = useState('all')
-  const [experienceLevel, setExperienceLevel] = useState('all')
+  const [experienceLevel, setExperienceLevel] = useState(prefs?.experience_level || 'all')
+
+  // Apply onboarding/settings career defaults when user finishes loading
+  useEffect(() => {
+    if (!prefs) return
+    if (prefs.target_role) setQuery(prefs.target_role)
+    if (prefs.preferred_location) setLocation(prefs.preferred_location)
+    if (prefs.job_type) setEmploymentType(prefs.job_type)
+    if (prefs.experience_level) setExperienceLevel(prefs.experience_level)
+  }, [user?.id])
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({})

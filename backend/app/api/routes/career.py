@@ -37,7 +37,7 @@ def career_recommendations(
     else:
         raise ResAiError("Provide either resume_id or resume_text.", status_code=400)
 
-    consent = payload.ai_consent or bool(user and user.ai_consent)
+    consent = bool(user.ai_consent) if user is not None else bool(payload.ai_consent)
     return recommend_careers(
         parsed,
         interests=payload.interests,

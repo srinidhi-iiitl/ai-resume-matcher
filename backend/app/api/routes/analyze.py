@@ -210,12 +210,10 @@ def list_analyses(
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    q = db.query(AnalysisRecord)
-    if user:
-        q = q.filter(AnalysisRecord.user_id == user.id)
-    else:
-        # Guest sessions only see unowned analyses created locally
-        q = q.filter(AnalysisRecord.user_id.is_(None))
+    if not user:
+        # Never expose shared unowned database rows to unauthenticated visitors
+        return {"analyses": []}
+    q = db.query(AnalysisRecord).filter(AnalysisRecord.user_id == user.id)
     rows = q.order_by(AnalysisRecord.created_at.desc()).limit(min(100, max(1, limit))).all()
     return {
         "analyses": [

@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     allowed_extensions: str = ".pdf,.docx,.txt"
     rate_limit_requests: int = 60
     rate_limit_window_seconds: int = 60
+    trusted_proxy_ips: str = "127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16"
 
     # NLP & embedding models
     enable_sentence_transformers: bool = True
