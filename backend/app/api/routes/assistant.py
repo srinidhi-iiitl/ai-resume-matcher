@@ -52,7 +52,7 @@ def optimize_resume(
     analysis_rec, parsed, jd, jd_analysis, skill_gap = _resolve_context(
         db, user, payload.analysis_id, payload.resume_text, payload.job_description
     )
-    consent = payload.ai_consent or bool(user and user.ai_consent)
+    consent = bool(user.ai_consent) if user is not None else bool(payload.ai_consent)
     feedback = generate_resume_improvements(
         resume_parsed=parsed,
         jd_text=jd,
@@ -79,7 +79,7 @@ def create_cover_letter(
     analysis_rec, parsed, jd, jd_analysis, skill_gap = _resolve_context(
         db, user, payload.analysis_id, payload.resume_text, payload.job_description
     )
-    consent = payload.ai_consent or bool(user and user.ai_consent)
+    consent = bool(user.ai_consent) if user is not None else bool(payload.ai_consent)
     result = generate_cover_letter(
         resume_parsed=parsed,
         jd_text=jd,
@@ -113,8 +113,9 @@ def list_cover_letters(
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    q = db.query(CoverLetterRecord)
-    q = q.filter(CoverLetterRecord.user_id == user.id) if user else q.filter(CoverLetterRecord.user_id.is_(None))
+    if not user:
+        return {"cover_letters": []}
+    q = db.query(CoverLetterRecord).filter(CoverLetterRecord.user_id == user.id)
     rows = q.order_by(CoverLetterRecord.created_at.desc()).limit(25).all()
     return {
         "cover_letters": [
@@ -147,7 +148,7 @@ def resume_chat(
         raise NotFoundError("Analysis record not found.")
 
     parsed = rec.resume.parsed_json if rec.resume else {}
-    consent = payload.ai_consent or bool(user and user.ai_consent)
+    consent = bool(user.ai_consent) if user is not None else bool(payload.ai_consent)
     return answer_resume_chat(
         question=payload.question,
         parsed_resume=parsed,

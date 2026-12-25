@@ -1,8 +1,18 @@
+export interface CareerPreferences {
+  target_role?: string
+  experience_level?: string
+  preferred_location?: string
+  job_type?: string
+}
+
 export interface User {
   id: string
   email: string
   full_name: string
   ai_consent: boolean
+  onboarding_completed: boolean
+  onboarding_skipped: boolean
+  career_preferences: CareerPreferences | null
   preferred_weights: Record<string, number> | null
   created_at: string | null
 }

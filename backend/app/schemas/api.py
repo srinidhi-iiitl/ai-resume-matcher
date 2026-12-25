@@ -22,10 +22,34 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class CareerPreferencesInput(BaseModel):
+    target_role: Optional[str] = Field(None, max_length=140)
+    experience_level: Optional[str] = Field(None, max_length=60)
+    preferred_location: Optional[str] = Field(None, max_length=140)
+    job_type: Optional[str] = Field(None, max_length=60)
+
+
+class OnboardingUpdateRequest(BaseModel):
+    completed: bool = True
+    skipped: bool = False
+    career_preferences: Optional[CareerPreferencesInput] = None
+    ai_consent: Optional[bool] = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=128)
+
+
 class UserSettingsUpdate(BaseModel):
     full_name: Optional[str] = Field(None, min_length=2, max_length=120)
     ai_consent: Optional[bool] = None
     preferred_weights: Optional[WeightsInput] = None
+    career_preferences: Optional[CareerPreferencesInput] = None
 
 
 class AnalyzeTextRequest(BaseModel):

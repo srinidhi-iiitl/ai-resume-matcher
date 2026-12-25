@@ -39,7 +39,7 @@ The original ResAi v1 Flask app (`app.py`, `matcher.py`, `resume_parser.py`, `sk
 - **Career Recommendations & Multi-JD Ranker**: Compatibility scoring across 10 engineering/data roles with roadmaps and project ideas, plus multi-JD ranking using **FAISS** (`IndexFlatIP`) vector search.
 - **Cover Letter Generator**: Grounded drafts in `professional`, `concise`, or `enthusiastic` tones.
 - **Resume Version Comparison & History**: Side-by-side version deltas, Recharts visualizations, saved analyses, and **ReportLab PDF report exports**.
-- **Auth, Guest Mode & Privacy**: Optional JWT + bcrypt authentication, instant guest mode, explicit Gemini AI consent toggle, magic-byte file validation, rate limiting, and permanent account/data deletion.
+- **Auth, Onboarding, Guest Mode & Privacy**: Dedicated `/login` and `/register` pages with automatic sign-in into a lightweight skippable `/onboarding` flow (`onboarding_completed`, `onboarding_skipped`, and optional `career_preferences` pre-filling Job Discovery). Returning users go straight to `/dashboard`. Explicit Gemini AI consent is disabled by default and authoritatively enforced on the backend for authenticated users. Profile & Privacy includes display-name editing, password changes, JSON personal data export (`GET /api/auth/export`), and password-reauthenticated permanent account deletion (`DELETE /api/auth/data`). Instant guest mode remains available without sign-up.
 
 ---
 
@@ -73,18 +73,18 @@ ai-resume-matcher/
 │   │   ├── schemas/                     # Pydantic v2 request/response contracts
 │   │   ├── services/                    # Taxonomy, skill extractor, parser, JD analyzer, embeddings, matcher, quality, AI, interview, career, cover letter, PDF
 │   │   └── api/routes/                  # REST routes (health, auth, analyze, resumes, assistant, interview, career, reports)
-│   ├── alembic/                         # Alembic migrations (0001_initial_schema)
-│   ├── tests/                           # Pytest suite (18 tests)
+│   ├── alembic/                         # Alembic migrations (0001_initial_schema, 0002_user_onboarding, 0003_jwt_invalidation)
+│   ├── tests/                           # Pytest suite + reproducible Playwright E2E scripts (e2e_onboarding_docker.py)
 │   ├── benchmark/                       # Synthetic benchmark dataset & v1 vs v2 evaluator
 │   ├── requirements.txt
 │   ├── pyproject.toml
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── components/                  # Layout, ScoreRing, SkillBadge, EmptyState, Skeleton
-│   │   ├── context/                     # AuthContext, ThemeContext, AnalysisContext
+│   │   ├── components/                  # Layout (grouped collapsible sidebar + avatar menu), ConfirmModal, Logo, ScoreRing, SkillBadge, EmptyState
+│   │   ├── context/                     # AuthContext, ToastContext, ThemeContext, AnalysisContext (auto-clears on logout)
 │   │   ├── lib/                         # Typed API client & TypeScript types
-│   │   └── pages/                       # Landing, Dashboard, Analyze, SkillGap, Optimizer, Interview, Career, CoverLetter, Compare, History, Profile, Settings
+│   │   └── pages/                       # Landing, Auth (Login/Register), Onboarding, Dashboard, Analyze, SkillGap, Optimizer, Editor, Assistant, Interview, Career, Jobs, CoverLetter, Compare, History, Profile, Settings
 │   ├── package.json
 │   ├── nginx.conf
 │   └── Dockerfile
@@ -191,7 +191,7 @@ Interactive OpenAPI docs are served at `/api/docs`.
 | Group | Endpoints |
 | --- | --- |
 | Health & Meta | `GET /api/health`, `GET /api/health/ready`, `GET /api/meta/taxonomy` |
-| Auth & Privacy | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PATCH /api/auth/settings`, `DELETE /api/auth/data` |
+| Auth & Privacy | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` (JTI revocation), `GET /api/auth/me`, `POST /api/auth/onboarding`, `PATCH /api/auth/settings`, `POST /api/auth/change-password` (increments `token_version`), `GET /api/auth/export`, `DELETE /api/auth/data` (password reauth required) |
 | Analysis | `POST /api/analyze` (multipart file), `POST /api/analyze/text`, `POST /api/analyze/multi-jd`, `GET /api/analyses`, `GET/DELETE /api/analyses/{id}` |
 | Resumes & JDs | `GET /api/resumes`, `POST /api/resumes/upload`, `POST /api/resumes/compare`, `DELETE /api/resumes/{id}`, `GET/POST /api/jds` |
 | AI Assistant | `POST /api/assistant/optimize`, `POST /api/assistant/cover-letter`, `GET /api/assistant/cover-letters` |
@@ -248,6 +248,24 @@ See [`.env.example`](.env.example) for the complete list. Key variables:
 | --- |
 | ![Mobile Dashboard](docs/screenshots/10_mobile_dashboard.png) |
 
+### Onboarding, Redesigned Dashboard & Account Privacy (`feature/onboarding-dashboard`)
+
+| Create Account (`/register`) | Personalized Onboarding (`/onboarding`) |
+| --- | --- |
+| ![Create Account](docs/screenshots/14_register_desktop.png) | ![Onboarding Desktop](docs/screenshots/15_onboarding_desktop.png) |
+
+| New-User Dashboard (Empty State, No Fake Data) | Returning-User Dashboard (Light Mode) |
+| --- | --- |
+| ![Dashboard Empty](docs/screenshots/16_dashboard_empty_desktop.png) | ![Dashboard Populated](docs/screenshots/17_dashboard_populated_desktop.png) |
+
+| Returning-User Dashboard (Dark Mode) | Profile & Privacy (`/profile`) |
+| --- | --- |
+| ![Dashboard Dark](docs/screenshots/21_dashboard_dark_desktop.png) | ![Profile & Privacy](docs/screenshots/18_profile_privacy_desktop.png) |
+
+| Onboarding Mobile (390×844) | Dashboard Mobile (390×844) |
+| --- | --- |
+| ![Onboarding Mobile](docs/screenshots/19_onboarding_mobile.png) | ![Dashboard Mobile](docs/screenshots/20_dashboard_mobile.png) |
+
 ---
 
 ## Running Tests
@@ -257,12 +275,18 @@ cd backend
 pytest -v
 ```
 
-Latest verified run: **32 passed in 3.43s** (includes interview relevance-gating regressions, empirical semantic calibration checks, PII-free requirement evidence, builder PDF/DOCX exports, AI chat assistant, mocked JSearch `/search-v2` dedup/cache/429 tests, recruiting/learning context filtering, contradictory alias/negation handling, and cross-user privacy isolation).
+Latest verified run: **37 passed in 9.49s** (includes onboarding/skip persistence, password change & reauthenticated deletion, user-scoped JSON data export excluding password hashes, authoritative DB AI-consent blocking payload overrides, interview relevance-gating regressions, empirical semantic calibration checks, PII-free requirement evidence, builder PDF/DOCX exports, AI chat assistant, mocked JSearch `/search-v2` dedup/cache/429 tests, recruiting/learning context filtering, contradictory alias/negation handling, and cross-user privacy isolation).
+
+Alembic migration `0001_initial_schema -> 0002_user_onboarding` (plus downgrade & re-upgrade) verified against a disposable SQLite database, confirming pre-existing user rows are backfilled with `onboarding_completed = TRUE` so returning accounts skip onboarding.
 
 End-to-end browser verification (headless Chrome via Playwright across all 14 pages + desktop/dark/mobile viewports):
 
 ```bash
+# Legacy smoke script
 python backend/tests/e2e_playwright_verify.py
+
+# Onboarding, dashboard, JWT invalidation, rate-limit & privacy suite against Docker (http://localhost:8080)
+RESAI_E2E_BASE_URL=http://localhost:8080 CAPTURE_SCREENSHOTS=0 python backend/tests/e2e_onboarding_docker.py
 ```
 
 Latest verified run: **15/15 workflows passed** (including `off_topic_caught: true`, Resume Editor suggestion application, and AI Assistant Q&A), `0` console errors, `0` page errors, `0` failed API requests, `0` mobile horizontal overflow.

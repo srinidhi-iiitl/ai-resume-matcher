@@ -73,11 +73,21 @@ export function AnalyzePage() {
   const [company, setCompany] = useState('')
 
   useEffect(() => {
-    const st = location.state as { prefillJd?: string; prefillTitle?: string; prefillCompany?: string } | null
+    const st = location.state as {
+      prefillJd?: string
+      prefillTitle?: string
+      prefillCompany?: string
+      prefillFile?: File
+    } | null
     if (st?.prefillJd) {
       setJdText(st.prefillJd)
       if (st.prefillTitle) setJobTitle(st.prefillTitle)
       if (st.prefillCompany) setCompany(st.prefillCompany)
+    }
+    if (st?.prefillFile) {
+      setInputMode('file')
+      setFile(st.prefillFile)
+      setResumeLabel(st.prefillFile.name.replace(/\.(pdf|docx|txt)$/i, ''))
     }
   }, [location.state])
   const [resumeLabel, setResumeLabel] = useState('')

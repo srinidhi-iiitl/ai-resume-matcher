@@ -45,7 +45,7 @@ def generate_pack(
     else:
         raise ResAiError("Provide either analysis_id or both resume_text and job_description.", status_code=400)
 
-    consent = payload.ai_consent or bool(user and user.ai_consent)
+    consent = bool(user.ai_consent) if user is not None else bool(payload.ai_consent)
     pack = generate_interview_questions(
         resume_parsed=parsed,
         jd_text=jd,
@@ -80,7 +80,7 @@ def evaluate_answer(
     user: Optional[User] = Depends(get_optional_user),
 ):
     check_rate_limit(request, bucket="ai", limit_override=30)
-    consent = payload.ai_consent or bool(user and user.ai_consent)
+    consent = bool(user.ai_consent) if user is not None else bool(payload.ai_consent)
     evaluation = evaluate_interview_answer(
         question=payload.question,
         user_answer=payload.user_answer,
@@ -111,8 +111,9 @@ def list_sessions(
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    q = db.query(InterviewSession)
-    q = q.filter(InterviewSession.user_id == user.id) if user else q.filter(InterviewSession.user_id.is_(None))
+    if not user:
+        return {"sessions": []}
+    q = db.query(InterviewSession).filter(InterviewSession.user_id == user.id)
     rows = q.order_by(InterviewSession.created_at.desc()).limit(20).all()
     return {
         "sessions": [

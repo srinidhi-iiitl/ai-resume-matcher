@@ -35,11 +35,9 @@ def list_resumes(
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    q = db.query(ResumeRecord)
-    if user:
-        q = q.filter(ResumeRecord.user_id == user.id)
-    else:
-        q = q.filter(ResumeRecord.user_id.is_(None))
+    if not user:
+        return {"resumes": []}
+    q = db.query(ResumeRecord).filter(ResumeRecord.user_id == user.id)
     rows = q.order_by(ResumeRecord.created_at.desc()).limit(50).all()
     return {
         "resumes": [
@@ -194,8 +192,9 @@ def list_saved_jds(
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    q = db.query(JobDescriptionRecord)
-    q = q.filter(JobDescriptionRecord.user_id == user.id) if user else q.filter(JobDescriptionRecord.user_id.is_(None))
+    if not user:
+        return {"job_descriptions": []}
+    q = db.query(JobDescriptionRecord).filter(JobDescriptionRecord.user_id == user.id)
     rows = q.order_by(JobDescriptionRecord.created_at.desc()).limit(50).all()
     return {
         "job_descriptions": [

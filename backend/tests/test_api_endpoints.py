@@ -103,8 +103,10 @@ def test_full_auth_and_analyze_pdf_export_lifecycle(client):
     )
     assert bad.status_code == 400
 
-    # Delete user data cleans everything
-    del_res = client.delete("/api/auth/data", headers=headers)
+    # Delete user data requires password reauthentication and cleans everything
+    bad_del = client.request("DELETE", "/api/auth/data", headers=headers, json={"password": "WrongPassword"})
+    assert bad_del.status_code == 401
+    del_res = client.request("DELETE", "/api/auth/data", headers=headers, json={"password": "StrongPassword!123"})
     assert del_res.status_code == 200
     assert client.get("/api/auth/me", headers=headers).status_code == 401
 
@@ -149,6 +151,6 @@ def test_cross_user_privacy_isolation(client):
     assert client.get(f"/api/reports/{aid}/pdf").status_code == 404
 
     # Cleanup
-    client.delete("/api/auth/data", headers=h_a)
-    client.delete("/api/auth/data", headers=h_b)
+    client.request("DELETE", "/api/auth/data", headers=h_a, json={"password": "AlicePassword!123"})
+    client.request("DELETE", "/api/auth/data", headers=h_b, json={"password": "BobPassword!123"})
 

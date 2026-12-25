@@ -45,12 +45,18 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(subject: str, extra_claims: Optional[dict] = None) -> str:
+def create_access_token(
+    subject: str,
+    token_version: int = 0,
+    extra_claims: Optional[dict] = None,
+) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.access_token_expire_minutes)
     payload = {
         "sub": subject,
+        "jti": uuid.uuid4().hex,
+        "tv": int(token_version),
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }

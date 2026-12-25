@@ -32,8 +32,13 @@ class NotFoundError(ResAiError):
 
 
 class RateLimitError(ResAiError):
-    def __init__(self, message: str = "Too many requests. Please try again later."):
+    def __init__(
+        self,
+        message: str = "Too many requests. Please try again later.",
+        retry_after_seconds: int | None = None,
+    ):
         super().__init__(message, status_code=429, code="rate_limited")
+        self.retry_after_seconds = retry_after_seconds
 
 
 class ExternalServiceError(ResAiError):
@@ -48,9 +53,13 @@ def register_exception_handlers(app: FastAPI) -> None:
             "Application error",
             extra={"extra_data": {"code": exc.code, "status": exc.status_code, "path": str(request.url.path)}},
         )
+        headers = {}
+        if isinstance(exc, RateLimitError) and exc.retry_after_seconds:
+            headers["Retry-After"] = str(exc.retry_after_seconds)
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": {"code": exc.code, "message": exc.message}},
+            headers=headers or None,
         )
 
     @app.exception_handler(RequestValidationError)
