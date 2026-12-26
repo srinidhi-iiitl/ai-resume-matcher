@@ -33,6 +33,7 @@ The original ResAi v1 Flask application is preserved at the repository root for 
 
 The upgraded ResAi 2.0 implementation is available on the `main` branch.
 
+> **Disclaimer:** ResAi generates estimated resume-to-job relevance and ATS-style compatibility scores. These are not actual employer ATS scores, hiring probabilities, or guarantees of interview selection.
 ---
 
 ## Performance Highlights
@@ -210,7 +211,7 @@ Two reproducible benchmarks are included:
 | Skill Extraction Precision | `0.9310` | `0.9865` |
 | Skill Extraction Recall | `0.3253` | `0.8795` |
 | Skill Extraction F1 | `0.4821` (TP 27, FP 2, FN 56) | `0.9299` (TP 73, FP 1, FN 10) |
-| Avg Latency (steady-state CPU) | `2.08 ms / pair` | `49.58–680.48 ms / pair` *(varies with CPU load/cache)* |
+| Observed Latency (steady-state CPU) | `2.08 ms / pair` | `49.58–680.48 ms / pair` *(varies with CPU load/cache)* |
 | Embedding Cache Hits / Misses | N/A | `343 hits / 59 misses` (85.3% hit rate) |
 | Mean Score — Strong Match | — | `81.5%` |
 | Mean Score — Hard-Negative Recruiter | — | **`31.4%`** *(down from `42.0%` after recruiter-context fix)* |
@@ -347,7 +348,7 @@ See [`.env.example`](.env.example) for the complete list. Key variables:
 | --- |
 | ![Mobile Dashboard](docs/screenshots/10_mobile_dashboard.png) |
 
-### Onboarding, Redesigned Dashboard & Account Privacy (`feature/onboarding-dashboard`)
+### Onboarding, Personalized Dashboard & Account Privacy
 
 | Create Account (`/register`) | Personalized Onboarding (`/onboarding`) |
 | --- | --- |
